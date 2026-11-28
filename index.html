@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}body{margin:0;font-size:14px}</style>
+</head>
+<body>
+<title>3109 Wyoming Look-Around</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one full-screen photo at a time; big back/forward arrows walk you around the house in order. */
+:root {
+  color-scheme: dark;
+  --ink: #f3f1ec;
+  --ink-dim: #b9b6ae;
+  --ground: #101215;
+  --panel: rgba(16, 18, 21, 0.72);
+  --line: rgba(243, 241, 236, 0.2);
+  --accent: #d9b98c;            /* the tan lap siding on the front bay */
+  --ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--ground); color: var(--ink); font-family: var(--ui); overflow: hidden; }
+#stage { position: relative; height: 100%; }
+
+/* the photo: fitted to the screen, or 2.5x in a scrolling frame when zoomed */
+#frame { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; }
+#frame img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; max-width: none; display: block;
+  cursor: zoom-in; transition: opacity 0.35s ease; }
+#frame img.out { opacity: 0; }
+#frame img { transition: opacity 0.35s ease, transform 0.25s ease; }
+#frame.zoomed img { cursor: zoom-out; transform: scale(2.6); }
+#frame.zoomed img.out { visibility: hidden; }
+@media (max-width: 700px) { #frame.zoomed img { transform: scale(3.6); } }
+@media (prefers-reduced-motion: reduce) { #frame img { transition: none; } }
+
+.bar { position: absolute; left: 0; right: 0; display: flex; gap: 12px; pointer-events: none;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar > * { pointer-events: auto; }
+#top { top: 0; align-items: flex-start; justify-content: space-between;
+  padding-block: calc(env(safe-area-inset-top, 0px) + 12px) 28px;
+  background: linear-gradient(to bottom, rgba(8, 9, 11, 0.7), rgba(8, 9, 11, 0)); }
+#name { min-width: 0; pointer-events: none; }
+#name b { display: block; font-size: 15px; font-weight: 600; letter-spacing: 0.01em; }
+#name span { display: block; font-size: 13px; color: var(--ink-dim); margin-top: 3px; text-wrap: balance; }
+#count { flex: none; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-dim); padding-top: 2px; pointer-events: none; }
+
+#bottom { bottom: 0; flex-direction: column; align-items: center; gap: 10px;
+  padding-block: 28px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  background: linear-gradient(to top, rgba(8, 9, 11, 0.75), rgba(8, 9, 11, 0)); }
+#sides { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.chip, .tool { font: 500 13px/1 var(--ui); color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 9px 13px; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.chip:hover, .tool:hover, .arrow:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #1b1710; }
+#dots { display: flex; gap: 6px; align-items: center; }
+#dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+#dots i.on { background: var(--accent); width: 8px; height: 8px; }
+
+.arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 56px; height: 56px; border-radius: 50%;
+  background: var(--panel); border: 1px solid var(--line); color: var(--ink); cursor: pointer; display: grid; place-items: center;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.arrow svg { width: 24px; height: 24px; }
+#prev { left: max(16px, env(safe-area-inset-left, 0px)); }
+#next { right: max(16px, env(safe-area-inset-right, 0px)); }
+.arrow:focus-visible, .chip:focus-visible, .tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 700px) { .arrow { width: 46px; height: 46px; } }
+#status { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: var(--ink-dim); pointer-events: none; }
+</style>
+
+<div id="stage">
+  <div id="frame"><img id="imgA" alt=""><img id="imgB" class="out" alt=""></div>
+  <div id="status">Loading the photo…</div>
+  <div class="bar" id="top">
+    <div id="name"><b>3109 W Wyoming Ave</b><span id="caption"></span></div>
+    <div id="count"></div>
+  </div>
+  <button class="arrow" id="prev" type="button" aria-label="Previous photo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <button class="arrow" id="next" type="button" aria-label="Next photo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+  </button>
+  <div class="bar" id="bottom">
+    <div id="dots" aria-hidden="true"></div>
+    <div id="sides" role="group" aria-label="Jump to a side of the house">
+      <button class="tool" id="zoom" type="button" aria-pressed="false">Zoom in</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  // The walk goes once around the house: front, east side, back, west side, then up above the front.
+  var SHOTS = [
+    { f: "front",    side: "Front",      cap: "Front of the house, from the driveway" },
+    { f: "frontL",   side: "Front",      cap: "Front, from the left" },
+    { f: "front34",  side: "Front",      cap: "Front, from the right" },
+    { f: "steps",    side: "Front",      cap: "Porch and front steps" },
+    { f: "c_porch",  side: "Front",      cap: "Porch, close up" },
+    { f: "c_door",   side: "Front",      cap: "Front door and garage" },
+    { f: "bed",      side: "Front",      cap: "Front planting bed and tree" },
+    { f: "c_siding", side: "Front",      cap: "Upstairs siding and windows" },
+    { f: "d_east",   side: "East side",  cap: "East side, from above" },
+    { f: "poolNE",   side: "Back",       cap: "Back of the house, across the pool" },
+    { f: "back",     side: "Back",       cap: "Back of the house, straight on" },
+    { f: "c_lanai",  side: "Back",       cap: "Back porch, close up" },
+    { f: "poolNW",   side: "Back",       cap: "Back yard and pool, from the lawn" },
+    { f: "c_pool",   side: "Back",       cap: "Pool and back yard, from the porch" },
+    { f: "d_west",   side: "West side",  cap: "West side, from above" },
+    { f: "d_front",  side: "From above", cap: "The whole house, from above the street" }
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  var frame = $("frame"), imgs = [$("imgA"), $("imgB")], top = 0, at = -1;
+  var caption = $("caption"), count = $("count"), dots = $("dots"), sides = $("sides"), zoomBtn = $("zoom"), statusEl = $("status");
+  function src(i) { return "shots/" + SHOTS[i].f + ".jpg"; }
+
+  SHOTS.forEach(function () { dots.appendChild(document.createElement("i")); });
+  var sideNames = []; SHOTS.forEach(function (s) { if (sideNames.indexOf(s.side) < 0) sideNames.push(s.side); });
+  sideNames.forEach(function (n) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.id = "side-" + n.toLowerCase().replace(/[^a-z]+/g, "-"); b.textContent = n;
+    b.addEventListener("click", function () { for (var i = 0; i < SHOTS.length; i++) if (SHOTS[i].side === n) { show(i); break; } });
+    sides.insertBefore(b, zoomBtn);
+  });
+
+  function origin(fx, fy) { imgs[top].style.transformOrigin = (fx * 100).toFixed(2) + "% " + (fy * 100).toFixed(2) + "%"; }
+  function setZoom(on, fx, fy) {
+    if (on) origin(fx == null ? 0.5 : fx, fy == null ? 0.5 : fy);
+    frame.classList.toggle("zoomed", on);
+    zoomBtn.setAttribute("aria-pressed", on ? "true" : "false"); zoomBtn.textContent = on ? "Zoom out" : "Zoom in";
+  }
+  function show(i) {
+    i = (i + SHOTS.length) % SHOTS.length;
+    if (i === at) return;
+    at = i; setZoom(false);
+    var s = SHOTS[i], next = imgs[1 - top], cur = imgs[top];
+    caption.textContent = s.cap; count.textContent = (i + 1) + " / " + SHOTS.length;
+    Array.prototype.forEach.call(dots.children, function (d, k) { d.className = k === i ? "on" : ""; });
+    Array.prototype.forEach.call(sides.querySelectorAll(".chip"), function (b) { b.setAttribute("aria-pressed", b.textContent === s.side ? "true" : "false"); });
+    statusEl.hidden = false; statusEl.textContent = "Loading the photo…";
+    next.onload = function () {
+      if (at !== i) return;
+      statusEl.hidden = true; next.alt = s.cap; next.classList.remove("out"); cur.classList.add("out"); top = 1 - top;
+      [i + 1, i - 1].forEach(function (k) { var p = new Image(); p.src = src((k + SHOTS.length) % SHOTS.length); });   // warm the neighbours
+    };
+    next.onerror = function () { if (at === i) statusEl.textContent = "That photo didn't load. Check your connection and try the arrow again."; };
+    next.src = src(i);
+    try { history.replaceState(null, "", "#" + s.f.replace(/_/g, "-")); } catch (e) {}
+  }
+  function fromHash() { var id = (location.hash || "").slice(1).replace(/-/g, "_"); for (var i = 0; i < SHOTS.length; i++) if (SHOTS[i].f === id) return i; return 0; }
+
+  $("prev").addEventListener("click", function () { show(at - 1); });
+  $("next").addEventListener("click", function () { show(at + 1); });
+  zoomBtn.addEventListener("click", function () { setZoom(!frame.classList.contains("zoomed")); });
+  function frac(e) { var r = frame.getBoundingClientRect();
+    return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; }
+  frame.addEventListener("click", function (e) {
+    if (frame.classList.contains("zoomed")) { setZoom(false); return; }
+    var f = frac(e); setZoom(true, f[0], f[1]);          // zoom in on the spot that was clicked
+  });
+  frame.addEventListener("pointermove", function (e) {     // with a mouse, moving it slides the zoomed photo around
+    if (e.pointerType === "mouse" && frame.classList.contains("zoomed")) { var f = frac(e); origin(f[0], f[1]); }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowLeft") { show(at - 1); e.preventDefault(); }
+    else if (e.key === "ArrowRight") { show(at + 1); e.preventDefault(); }
+    else if (e.key === "Escape") setZoom(false);
+  });
+  window.addEventListener("hashchange", function () { show(fromHash()); });
+  show(fromHash());
+})();
+</script>
+
+</body>
+</html>
