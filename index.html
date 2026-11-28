@@ -3,38 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#101215">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}body{margin:0;font-size:14px}</style>
 </head>
 <body>
 <title>3109 Wyoming Look-Around</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* Layout: one full-screen photo at a time; big back/forward arrows walk you around the house in order. */
+/* Layout: one photo at a time. Wide screens: photo fills the screen with arrows at the sides.
+   Phone held upright: photo on top, two big thumb buttons (Back / Next) underneath. */
 :root {
   color-scheme: dark;
   --ink: #f3f1ec;
   --ink-dim: #b9b6ae;
   --ground: #101215;
   --panel: rgba(16, 18, 21, 0.72);
+  --solid: #1d2026;
   --line: rgba(243, 241, 236, 0.2);
   --accent: #d9b98c;            /* the tan lap siding on the front bay */
   --ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
-body { background: var(--ground); color: var(--ink); font-family: var(--ui); overflow: hidden; }
+body { background: var(--ground); color: var(--ink); font-family: var(--ui); overflow: hidden;
+  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+button { touch-action: manipulation; }
 #stage { position: relative; height: 100%; }
 
-/* the photo: fitted to the screen, or 2.5x in a scrolling frame when zoomed */
-#frame { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; }
+#frame { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #frame img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; max-width: none; display: block;
-  cursor: zoom-in; transition: opacity 0.35s ease; }
+  cursor: zoom-in; transform-origin: 0 0; transition: opacity 0.35s ease; -webkit-user-drag: none; pointer-events: none; }
 #frame img.out { opacity: 0; }
-#frame img { transition: opacity 0.35s ease, transform 0.25s ease; }
-#frame.zoomed img { cursor: zoom-out; transform: scale(2.6); }
+#frame.zoomed img { cursor: zoom-out; }
 #frame.zoomed img.out { visibility: hidden; }
-@media (max-width: 700px) { #frame.zoomed img { transform: scale(3.6); } }
-@media (prefers-reduced-motion: reduce) { #frame img { transition: none; } }
+#frame.anim img { transition: opacity 0.35s ease, transform 0.25s ease; }
+#frame.zoomed { cursor: zoom-out; } #frame { cursor: zoom-in; }
+@media (prefers-reduced-motion: reduce) { #frame img, #frame.anim img { transition: none; } }
 
 .bar { position: absolute; left: 0; right: 0; display: flex; gap: 12px; pointer-events: none;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -50,33 +56,64 @@ body { background: var(--ground); color: var(--ink); font-family: var(--ui); ove
 #bottom { bottom: 0; flex-direction: column; align-items: center; gap: 10px;
   padding-block: 28px calc(env(safe-area-inset-bottom, 0px) + 12px);
   background: linear-gradient(to top, rgba(8, 9, 11, 0.75), rgba(8, 9, 11, 0)); }
-#sides { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.chip, .tool { font: 500 13px/1 var(--ui); color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+#sides { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
+.chip, .tool { flex: none; font: 500 13px/1 var(--ui); color: var(--ink); background: var(--panel); border: 1px solid var(--line);
   border-radius: 999px; padding: 9px 13px; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.chip:hover, .tool:hover, .arrow:hover { border-color: var(--accent); }
 .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #1b1710; }
 #dots { display: flex; gap: 6px; align-items: center; }
 #dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
 #dots i.on { background: var(--accent); width: 8px; height: 8px; }
+#tip { font-size: 12px; color: var(--ink-dim); text-align: center; pointer-events: none; }
+#steps { display: none; }
 
 .arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 56px; height: 56px; border-radius: 50%;
   background: var(--panel); border: 1px solid var(--line); color: var(--ink); cursor: pointer; display: grid; place-items: center;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.arrow svg { width: 24px; height: 24px; }
+.arrow svg, .step svg { width: 24px; height: 24px; flex: none; }
 #prev { left: max(16px, env(safe-area-inset-left, 0px)); }
 #next { right: max(16px, env(safe-area-inset-right, 0px)); }
-.arrow:focus-visible, .chip:focus-visible, .tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 700px) { .arrow { width: 46px; height: 46px; } }
+.arrow:focus-visible, .chip:focus-visible, .tool:focus-visible, .step:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .chip:hover, .tool:hover, .arrow:hover { border-color: var(--accent); } }
 #status { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: var(--ink-dim); pointer-events: none; }
+
+/* phone held sideways: keep the overlay, just make it compact */
+@media (max-height: 500px) {
+  #dots, #tip { display: none; }
+  #top { padding-block: calc(env(safe-area-inset-top, 0px) + 8px) 20px; }
+  #bottom { padding-block: 20px calc(env(safe-area-inset-bottom, 0px) + 8px); }
+  .arrow { width: 52px; height: 52px; }
+}
+
+/* phone held upright: photo on top, thumb controls stacked underneath, nothing covers the photo */
+@media (max-width: 700px) and (orientation: portrait) {
+  #stage { display: flex; flex-direction: column; }
+  #top { position: static; background: none; padding-block: calc(env(safe-area-inset-top, 0px) + 14px) 10px; }
+  #name b { font-size: 17px; } #name span { font-size: 15px; } #count { font-size: 15px; }
+  #frame { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; }
+  .arrow { display: none; }
+  #bottom { position: static; background: none; align-items: stretch; gap: 14px; padding-block: 10px calc(env(safe-area-inset-bottom, 0px) + 16px); }
+  #dots { justify-content: center; order: 0; }
+  #tip { order: 1; font-size: 13px; }
+  #steps { order: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .step { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 60px; border-radius: 16px;
+    font: 600 18px/1 var(--ui); color: var(--ink); background: var(--solid); border: 1px solid var(--line); cursor: pointer; }
+  .step:active { background: #2a2e36; }
+  #stepNext { background: var(--accent); border-color: var(--accent); color: #1b1710; }
+  #stepNext:active { background: #c7a678; }
+  #sides { order: 3; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none;
+    margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding-inline: max(16px, env(safe-area-inset-left, 0px)); }
+  #sides::-webkit-scrollbar { display: none; }
+  .chip, .tool { font-size: 15px; padding: 13px 16px; }
+}
 </style>
 
 <div id="stage">
-  <div id="frame"><img id="imgA" alt=""><img id="imgB" class="out" alt=""></div>
-  <div id="status">Loading the photo…</div>
   <div class="bar" id="top">
     <div id="name"><b>3109 W Wyoming Ave</b><span id="caption"></span></div>
     <div id="count"></div>
   </div>
+  <div id="frame"><img id="imgA" alt=""><img id="imgB" class="out" alt=""></div>
+  <div id="status">Loading the photo…</div>
   <button class="arrow" id="prev" type="button" aria-label="Previous photo">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
   </button>
@@ -85,6 +122,15 @@ body { background: var(--ground); color: var(--ink); font-family: var(--ui); ove
   </button>
   <div class="bar" id="bottom">
     <div id="dots" aria-hidden="true"></div>
+    <div id="tip"></div>
+    <div id="steps">
+      <button class="step" id="stepPrev" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back
+      </button>
+      <button class="step" id="stepNext" type="button">Next
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
     <div id="sides" role="group" aria-label="Jump to a side of the house">
       <button class="tool" id="zoom" type="button" aria-pressed="false">Zoom in</button>
     </div>
@@ -114,7 +160,10 @@ body { background: var(--ground); color: var(--ink); font-family: var(--ui); ove
   ];
   var $ = function (id) { return document.getElementById(id); };
   var frame = $("frame"), imgs = [$("imgA"), $("imgB")], top = 0, at = -1;
-  var caption = $("caption"), count = $("count"), dots = $("dots"), sides = $("sides"), zoomBtn = $("zoom"), statusEl = $("status");
+  var caption = $("caption"), count = $("count"), dots = $("dots"), sides = $("sides"), zoomBtn = $("zoom"), statusEl = $("status"), tip = $("tip");
+  var touchy = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  tip.textContent = touchy ? "Swipe or tap Next. Pinch or tap the photo to zoom. Turn the phone sideways for a bigger photo."
+                           : "Use the arrows or the arrow keys. Click the photo to zoom in.";
   function src(i) { return "shots/" + SHOTS[i].f + ".jpg"; }
 
   SHOTS.forEach(function () { dots.appendChild(document.createElement("i")); });
@@ -125,49 +174,104 @@ body { background: var(--ground); color: var(--ink); font-family: var(--ui); ove
     sides.insertBefore(b, zoomBtn);
   });
 
-  function origin(fx, fy) { imgs[top].style.transformOrigin = (fx * 100).toFixed(2) + "% " + (fy * 100).toFixed(2) + "%"; }
-  function setZoom(on, fx, fy) {
-    if (on) origin(fx == null ? 0.5 : fx, fy == null ? 0.5 : fy);
+  // zoom state: scale s and offset (tx, ty) of the photo inside the frame
+  var s = 1, tx = 0, ty = 0, ZOOM = 2.8, SMAX = 6;
+  function apply(animate) {
+    var W = frame.clientWidth, H = frame.clientHeight;
+    s = Math.max(1, Math.min(SMAX, s));
+    tx = Math.min(0, Math.max(W * (1 - s), tx)); ty = Math.min(0, Math.max(H * (1 - s), ty));
+    frame.classList.toggle("anim", !!animate);
+    imgs[top].style.transform = s === 1 ? "" : "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + s.toFixed(3) + ")";
+    var on = s > 1.01;
     frame.classList.toggle("zoomed", on);
     zoomBtn.setAttribute("aria-pressed", on ? "true" : "false"); zoomBtn.textContent = on ? "Zoom out" : "Zoom in";
   }
+  function zoomAt(px, py, ns, animate) {       // keep the point (px, py) of the frame under the finger while scaling
+    var k = ns / s; tx = px - (px - tx) * k; ty = py - (py - ty) * k; s = ns; apply(animate);
+  }
+  function zoomOut(animate) { s = 1; tx = ty = 0; apply(animate); }
+
   function show(i) {
     i = (i + SHOTS.length) % SHOTS.length;
     if (i === at) return;
-    at = i; setZoom(false);
-    var s = SHOTS[i], next = imgs[1 - top], cur = imgs[top];
-    caption.textContent = s.cap; count.textContent = (i + 1) + " / " + SHOTS.length;
+    at = i; zoomOut(false);
+    var shot = SHOTS[i], next = imgs[1 - top], cur = imgs[top];
+    caption.textContent = shot.cap; count.textContent = (i + 1) + " / " + SHOTS.length;
     Array.prototype.forEach.call(dots.children, function (d, k) { d.className = k === i ? "on" : ""; });
-    Array.prototype.forEach.call(sides.querySelectorAll(".chip"), function (b) { b.setAttribute("aria-pressed", b.textContent === s.side ? "true" : "false"); });
+    Array.prototype.forEach.call(sides.querySelectorAll(".chip"), function (b) {
+      var on = b.textContent === shot.side; b.setAttribute("aria-pressed", on ? "true" : "false");
+      if (on && b.scrollIntoView && sides.scrollWidth > sides.clientWidth) sides.scrollLeft = Math.max(0, b.offsetLeft - 60);
+    });
     statusEl.hidden = false; statusEl.textContent = "Loading the photo…";
+    next.style.transform = "";
     next.onload = function () {
       if (at !== i) return;
-      statusEl.hidden = true; next.alt = s.cap; next.classList.remove("out"); cur.classList.add("out"); top = 1 - top;
+      statusEl.hidden = true; next.alt = shot.cap; next.classList.remove("out"); cur.classList.add("out"); top = 1 - top;
       [i + 1, i - 1].forEach(function (k) { var p = new Image(); p.src = src((k + SHOTS.length) % SHOTS.length); });   // warm the neighbours
     };
-    next.onerror = function () { if (at === i) statusEl.textContent = "That photo didn't load. Check your connection and try the arrow again."; };
+    next.onerror = function () { if (at === i) statusEl.textContent = "That photo didn't load. Check your connection and try again."; };
     next.src = src(i);
-    try { history.replaceState(null, "", "#" + s.f.replace(/_/g, "-")); } catch (e) {}
+    try { history.replaceState(null, "", "#" + shot.f.replace(/_/g, "-")); } catch (e) {}
   }
   function fromHash() { var id = (location.hash || "").slice(1).replace(/-/g, "_"); for (var i = 0; i < SHOTS.length; i++) if (SHOTS[i].f === id) return i; return 0; }
 
-  $("prev").addEventListener("click", function () { show(at - 1); });
-  $("next").addEventListener("click", function () { show(at + 1); });
-  zoomBtn.addEventListener("click", function () { setZoom(!frame.classList.contains("zoomed")); });
-  function frac(e) { var r = frame.getBoundingClientRect();
-    return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; }
-  frame.addEventListener("click", function (e) {
-    if (frame.classList.contains("zoomed")) { setZoom(false); return; }
-    var f = frac(e); setZoom(true, f[0], f[1]);          // zoom in on the spot that was clicked
+  ["prev", "stepPrev"].forEach(function (id) { $(id).addEventListener("click", function () { show(at - 1); }); });
+  ["next", "stepNext"].forEach(function (id) { $(id).addEventListener("click", function () { show(at + 1); }); });
+  zoomBtn.addEventListener("click", function () {
+    if (s > 1.01) zoomOut(true); else zoomAt(frame.clientWidth / 2, frame.clientHeight / 2, ZOOM, true);
   });
-  frame.addEventListener("pointermove", function (e) {     // with a mouse, moving it slides the zoomed photo around
-    if (e.pointerType === "mouse" && frame.classList.contains("zoomed")) { var f = frac(e); origin(f[0], f[1]); }
+
+  // pointer handling on the photo: mouse = click to zoom and move to pan; touch = swipe, tap, pinch, drag when zoomed
+  var pts = new Map(), start = null, pinch = null, moved = 0;
+  function local(e) { var r = frame.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  frame.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    try { frame.setPointerCapture(e.pointerId); } catch (err) {}
+    var p = local(e); pts.set(e.pointerId, p);
+    if (pts.size === 1) { start = { x: p.x, y: p.y, t: Date.now() }; moved = 0; pinch = null; }
+    else if (pts.size === 2) {
+      var a = Array.from(pts.values());
+      pinch = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), s: s }; start = null;
+    }
   });
+  frame.addEventListener("pointermove", function (e) {
+    var p = local(e);
+    if (e.pointerType === "mouse" && !pts.has(e.pointerId)) {     // hovering with a mouse slides the zoomed photo around
+      if (s > 1.01) { var W = frame.clientWidth, H = frame.clientHeight; tx = -(p.x / W) * W * (s - 1); ty = -(p.y / H) * H * (s - 1); apply(false); }
+      return;
+    }
+    var q = pts.get(e.pointerId); if (!q) return;
+    var dx = p.x - q.x, dy = p.y - q.y; q.x = p.x; q.y = p.y; moved += Math.abs(dx) + Math.abs(dy);
+    if (pts.size === 2 && pinch) {
+      var a = Array.from(pts.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      zoomAt((a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2, Math.max(1, Math.min(SMAX, pinch.s * d / Math.max(pinch.d, 1))), false);
+    } else if (pts.size === 1 && s > 1.01 && e.pointerType !== "mouse") { tx += dx; ty += dy; apply(false); }
+  });
+  function end(e) {
+    var q = pts.get(e.pointerId); if (!q) return;
+    pts.delete(e.pointerId);
+    if (pts.size > 0) { pinch = null; start = null; return; }
+    if (e.type === "pointercancel" || !start) { if (s < 1.05) zoomOut(true); return; }
+    var dx = q.x - start.x, dy = q.y - start.y, quick = Date.now() - start.t < 600;
+    if (moved < 12 && quick) {                                      // a tap or click: zoom in on that spot, or back out
+      if (s > 1.01) zoomOut(true); else zoomAt(q.x, q.y, ZOOM, true);
+    } else if (s <= 1.01 && e.pointerType !== "mouse" && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      show(at + (dx < 0 ? 1 : -1));                                 // a swipe: next or previous photo
+    }
+    start = null;
+  }
+  frame.addEventListener("pointerup", end); frame.addEventListener("pointercancel", end);
+  frame.addEventListener("wheel", function (e) {                   // trackpad pinch or ctrl+wheel zooms; plain scrolling is left alone
+    if (!e.ctrlKey) return; e.preventDefault(); var p = local(e); zoomAt(p.x, p.y, Math.max(1, Math.min(SMAX, s * Math.exp(-e.deltaY * 0.01))), false);
+  }, { passive: false });
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });   // stop Safari zooming the whole page
+
   document.addEventListener("keydown", function (e) {
     if (e.key === "ArrowLeft") { show(at - 1); e.preventDefault(); }
     else if (e.key === "ArrowRight") { show(at + 1); e.preventDefault(); }
-    else if (e.key === "Escape") setZoom(false);
+    else if (e.key === "Escape") zoomOut(true);
   });
+  window.addEventListener("resize", function () { zoomOut(false); });
   window.addEventListener("hashchange", function () { show(fromHash()); });
   show(fromHash());
 })();
